@@ -1,4 +1,4 @@
 {
   "private": true,
-  "main": "engine.test.mjs"
+  "main": "index.mjs"
 }

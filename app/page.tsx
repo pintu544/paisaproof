@@ -1,7 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { demoFeeAuthorization, loadFixture, sourceCounts } from "@/lib/fixtures";
+import { applyRun, approveCase, buildExportPacket, canExport, draftRequest, evidenceGroups } from "@/lib/cases";
+import { fingerprintProof, runClose } from "@/lib/engine";
+import { demoFeeAuthorization, loadFixture } from "@/lib/fixtures";
+import type { Proof, SupportCase } from "@/lib/types";
+
+type Fixture = ReturnType<typeof loadFixture>;
+type CloseRun = ReturnType<typeof runClose>;
 
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 const closeDate = new Intl.DateTimeFormat("en-IN", {
@@ -9,30 +15,159 @@ const closeDate = new Intl.DateTimeFormat("en-IN", {
   dateStyle: "long",
   timeStyle: "short",
 });
+const tabs = ["draft", "approved", "exported"] as const;
 
-const sourceLabels = {
-  sales: "Khata sales",
-  payments: "Captured payments",
-  refundAuthorizations: "Refund authorizations",
-  feeAuthorizations: "Fee authorizations",
-  batches: "Settlement batches",
-  deductions: "Settlement deductions",
-  bankCredits: "Bank credits",
-} satisfies Record<keyof ReturnType<typeof sourceCounts>, string>;
+function inr(paise: number | null) {
+  return paise === null ? "Unavailable" : money.format(paise / 100);
+}
+
+function stage(gap: number | null) {
+  if (gap === null) return "Unavailable";
+  return gap === 0 ? "Matched" : inr(gap);
+}
+
+function BatchDetail({ proof, fixture, supportCase, issue, onApprove, onDownload }: {
+  proof: Proof;
+  fixture: Fixture;
+  supportCase?: SupportCase;
+  issue?: string;
+  onApprove: (item: SupportCase) => void;
+  onDownload: (item: SupportCase, proof: Proof) => void;
+}) {
+  const batch = fixture.batches.find((row) => row.batchId === proof.batchId);
+  const exportCheck = supportCase && canExport(supportCase, proof, fixture);
+  const rejection = issue ?? (exportCheck?.ok === false ? exportCheck.reason : undefined);
+
+  return (
+    <section id="batch-detail" tabIndex={-1} className="panel" aria-labelledby="detail-title">
+      <div className="panel-heading">
+        <h2 id="detail-title">Batch {proof.batchId}</h2>
+        <span className={`status ${proof.status}`}>{proof.status}</span>
+      </div>
+      {batch && <p>Settlement UTR <strong>{batch.settlementUtr}</strong></p>}
+      <dl className="proof-stages">
+        <div><dt>Expected net</dt><dd>{inr(proof.expectedPaise)}</dd></div>
+        <div><dt>Paytm reported net</dt><dd>{inr(proof.reportedPaise)}</dd></div>
+        <div><dt>Bank credit</dt><dd>{inr(proof.bankPaise)}</dd></div>
+      </dl>
+      <dl className="proof-differences">
+        <div><dt>Expected minus reported</dt><dd>{inr(proof.merchantToPaytmPaise)}</dd></div>
+        <div><dt>Reported minus bank</dt><dd>{inr(proof.paytmToBankPaise)}</dd></div>
+      </dl>
+      <p className="reason"><strong>{proof.reasonCode}</strong>{proof.nextStep && <> · {proof.nextStep}</>}</p>
+
+      <details className="evidence-group">
+        <summary>Calculation in paise</summary>
+        <ul className="source-values">{proof.calculationSteps.map((line) => <li key={line}>{line}</li>)}</ul>
+      </details>
+      <h3>Source records</h3>
+      {evidenceGroups(proof, fixture).map(({ label, rows }) => (
+        <details className="evidence-group" key={label}>
+          <summary>{label} ({rows.length})</summary>
+          {rows.map(({ sourceRowId, ...values }, index) => (
+            <details className="source-row" key={`${sourceRowId}-${index}`}>
+              <summary>{sourceRowId}</summary>
+              <dl className="source-values">
+                {Object.entries(values).map(([field, value]) => (
+                  <div key={field}><dt>{field}</dt><dd>{value}</dd></div>
+                ))}
+              </dl>
+            </details>
+          ))}
+        </details>
+      ))}
+
+      {supportCase && (
+        <div className="case-request">
+          <h3>Support request <span className="status">· {supportCase.status}</span></h3>
+          <p>{draftRequest(supportCase)}</p>
+          <div className="controls">
+            <button disabled={supportCase.status !== "draft" || Boolean(issue)} onClick={() => onApprove(supportCase)}>Approve</button>
+            <button className="primary" disabled={!exportCheck?.ok || Boolean(issue)} onClick={() => onDownload(supportCase, proof)}>
+              Download packet
+            </button>
+          </div>
+          {rejection && <p role="status">{rejection}</p>}
+        </div>
+      )}
+    </section>
+  );
+}
 
 export default function ClosePage() {
   const [fixture, setFixture] = useState(loadFixture);
-  const counts = sourceCounts(fixture);
-  const feeApplied = fixture.feeAuthorizations.some(
-    (row) => row.sourceRowId === demoFeeAuthorization.sourceRowId,
-  );
+  const [lastRun, setLastRun] = useState<CloseRun | null>(null);
+  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
+  const [cases, setCases] = useState<SupportCase[]>([]);
+  const [exportHistory, setExportHistory] = useState<SupportCase[]>([]);
+  const [queueTab, setQueueTab] = useState<(typeof tabs)[number]>("draft");
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+
+  const feeApplied = fixture.feeAuthorizations.some((row) => row.sourceRowId === demoFeeAuthorization.sourceRowId);
+  const selectedProof = lastRun?.proofs.find((proof) => proof.batchId === selectedBatchId);
+  const selectedCase = cases.find((item) => item.batchId === selectedBatchId);
+  const issue = lastRun?.issues.length ? "Resolve the import issues and rerun close before approving or downloading a case." : undefined;
+  const queue = queueTab === "exported" ? exportHistory : cases.filter((item) => item.status === queueTab);
+
+  function inspectBatch(batchId: string) {
+    setSelectedBatchId(batchId);
+    requestAnimationFrame(() => document.getElementById("batch-detail")?.focus());
+  }
+
+  function reset() {
+    setFixture(loadFixture());
+    setLastRun(null);
+    setSelectedBatchId(null);
+    setCases([]);
+    setQueueTab("draft");
+    setDownloadError(null);
+  }
+
+  function run(input: Fixture) {
+    const start = performance.now();
+    const result = runClose(input);
+    const elapsedMs = performance.now() - start;
+    setLastRun({ ...result, summary: { ...result.summary, elapsedMs } });
+    setCases(applyRun(result.proofs, cases, input).cases);
+    setDownloadError(null);
+  }
 
   function applyFeeAuthorization() {
     if (feeApplied) return;
-    setFixture({
-      ...fixture,
-      feeAuthorizations: [...fixture.feeAuthorizations, { ...demoFeeAuthorization }],
-    });
+    const input = { ...fixture, feeAuthorizations: [...fixture.feeAuthorizations, { ...demoFeeAuthorization }] };
+    setFixture(input);
+    if (lastRun) run(input);
+  }
+
+  function download(item: SupportCase, proof: Proof) {
+    const check = canExport(item, proof, fixture);
+    if (issue || !check.ok) return;
+
+    let url: string | undefined;
+    const link = document.createElement("a");
+    try {
+      const packet = buildExportPacket(item, proof, fixture);
+      url = URL.createObjectURL(new Blob([packet], { type: "text/plain;charset=utf-8" }));
+      link.href = url;
+      link.download = `PaisaProof-${item.batchId}.txt`;
+      document.body.append(link);
+      link.click();
+    } catch {
+      setDownloadError("Could not start the packet download. Try again.");
+      return;
+    } finally {
+      link.remove();
+      if (url) {
+        const downloadUrl = url;
+        window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+      }
+    }
+
+    const exported: SupportCase = { ...item, status: "exported" };
+    setCases((current) => current.map((entry) => entry.id === item.id ? exported : entry));
+    setExportHistory((history) => [...history, exported]);
+    setQueueTab("exported");
+    setDownloadError(null);
   }
 
   return (
@@ -49,52 +184,121 @@ export default function ClosePage() {
         <p className="dataset">Synthetic demo data.</p>
 
         <div className="controls">
-          <button className="primary" onClick={() => setFixture(loadFixture())}>Load demo</button>
-          <button disabled title="Available after the proof engine lands (slice 2)">Run close</button>
-          <button onClick={() => setFixture(loadFixture())}>Reset</button>
-          <button disabled={feeApplied} onClick={applyFeeAuthorization}>
-            Apply demo fee authorization
-          </button>
+          <button onClick={reset}>Load demo</button>
+          <button className="primary" onClick={() => run(fixture)}>Run close</button>
+          <button onClick={reset}>Reset</button>
+          <button disabled={feeApplied} onClick={applyFeeAuthorization}>Apply demo fee authorization</button>
         </div>
+        {feeApplied && <p className="fee-note" role="status">B08 demo fee authorization applied.</p>}
 
-        <div className="records">
-          <section className="panel" aria-labelledby="sources-title">
-            <h2 id="sources-title">Source counts</h2>
-            <dl className="sources" aria-live="polite">
-              {Object.entries(sourceLabels).map(([key, label]) => (
-                <div key={key}>
-                  <dt>{label}</dt>
-                  <dd>{counts[key as keyof typeof counts]}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-          <section className="panel" aria-labelledby="batches-title">
-            <h2 id="batches-title">Settlement batches</h2>
-            <div className="table-scroll">
-              <table aria-labelledby="batches-title">
-                <thead>
-                  <tr>
-                    <th scope="col">Batch</th>
-                    <th scope="col">Status</th>
-                    <th scope="col" className="numeric">Payments</th>
-                    <th scope="col" className="numeric">Reported net</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {fixture.batches.map((batch) => (
-                    <tr key={batch.sourceRowId}>
-                      <th scope="row">{batch.batchId}</th>
-                      <td className="status">{batch.status}</td>
-                      <td className="numeric">{fixture.payments.filter((payment) => payment.batchId === batch.batchId).length}</td>
-                      <td className="numeric">{money.format(batch.reportedNetPaise / 100)}</td>
+        <section className="panel" aria-labelledby="batches-title">
+          <h2 id="batches-title">Settlement batches</h2>
+          <div aria-live="polite">
+            {lastRun ? (
+              <dl className="run-summary">
+                <div><dt>Actionable total</dt><dd>{inr(lastRun.summary.actionableTotalPaise)}</dd></div>
+                <div><dt>Actionable</dt><dd>{lastRun.summary.actionable}</dd></div>
+                <div><dt>Clear</dt><dd>{lastRun.summary.clear}</dd></div>
+                <div><dt>Review</dt><dd>{lastRun.summary.review}</dd></div>
+                <div><dt>Elapsed</dt><dd>{lastRun.summary.elapsedMs.toFixed(2)} ms</dd></div>
+              </dl>
+            ) : <p>{fixture.payments.length} captured payments in {fixture.batches.length} batches. Run close to see settlement proofs.</p>}
+          </div>
+          {lastRun && (
+            <>
+              {lastRun.issues.length > 0 && (
+                <ul className="import-issues">{lastRun.issues.map((message) => <li key={message}>{message}</li>)}</ul>
+              )}
+              <div className="table-scroll">
+                <table aria-labelledby="batches-title">
+                  <thead>
+                    <tr>
+                      <th scope="col">Batch</th>
+                      <th scope="col">Proof</th>
+                      <th scope="col">Expected → reported</th>
+                      <th scope="col">Reported → bank</th>
+                      <th scope="col">Reason</th>
                     </tr>
-                  ))}
+                  </thead>
+                  <tbody>
+                    {lastRun.proofs.map((proof) => (
+                      <tr className="batch-row" key={proof.batchId} data-selected={selectedBatchId === proof.batchId}>
+                        <th scope="row">
+                          <button className="batch-button" aria-label={`Inspect batch ${proof.batchId}`}
+                            aria-pressed={selectedBatchId === proof.batchId} onClick={() => inspectBatch(proof.batchId)}>
+                            {proof.batchId}
+                          </button>
+                        </th>
+                        <td><span className={`status ${proof.status}`}>{proof.status}</span></td>
+                        <td>{stage(proof.merchantToPaytmPaise)}</td>
+                        <td>{stage(proof.paytmToBankPaise)}</td>
+                        <td>{proof.reasonCode}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </section>
+
+        {selectedProof && (
+          <BatchDetail key={selectedProof.batchId} proof={selectedProof} fixture={fixture} supportCase={selectedCase}
+            issue={issue} onApprove={(item) => {
+              if (issue) return;
+              setCases((current) => approveCase(current, item.id));
+              setQueueTab("approved");
+            }} onDownload={download} />
+        )}
+        {downloadError && <p role="alert">{downloadError}</p>}
+
+        <section className="panel" aria-labelledby="queue-title">
+          <h2 id="queue-title">Case queue</h2>
+          <div className="queue-tabs" role="group" aria-label="Filter cases by status">
+            {tabs.map((tab) => (
+              <button key={tab} className="status" aria-pressed={queueTab === tab} onClick={() => setQueueTab(tab)}>
+                {tab} ({tab === "exported" ? exportHistory.length : cases.filter((item) => item.status === tab).length})
+              </button>
+            ))}
+          </div>
+          {queue.length === 0 ? <p role="status">No {queueTab} cases.</p> : (
+            <div className="table-scroll">
+              <table aria-label={`${queueTab} cases`}>
+                <thead><tr><th scope="col">Batch</th><th scope="col">Case status</th><th scope="col">Current amount</th><th scope="col">Current proof</th>
+                  {queueTab === "exported" && <th scope="col">Exported amount</th>}
+                </tr></thead>
+                <tbody>
+                  {queue.map((item, index) => {
+                    const proof = lastRun?.proofs.find((entry) => entry.batchId === item.batchId);
+                    const changed = proof && item.proofFingerprint !== fingerprintProof(proof, fixture);
+                    return (
+                      <tr key={`${item.id}-${index}`}>
+                        <th scope="row">{proof
+                          ? <button className="queue-batch" aria-label={`Inspect batch ${item.batchId}`} onClick={() => inspectBatch(item.batchId)}>{item.batchId}</button>
+                          : item.batchId}</th>
+                        <td className="status">{item.status}</td>
+                        <td>{inr(proof?.expectedToBankPaise ?? null)}</td>
+                        <td>{proof ? <><span className={`status ${proof.status}`}>{proof.status}</span>{changed && " · Proof changed"}</> : "No current proof"}</td>
+                        {queueTab === "exported" && <td>{inr(item.discrepancyPaise)}</td>}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
-          </section>
-        </div>
+          )}
+        </section>
+
+        <section className="panel runbook" aria-labelledby="runbook-title">
+          <h2 id="runbook-title">Demo runbook</h2>
+          <ul>
+            <li>Load demo → Run close. Expect 3 actionable, 5 clear, 2 review and 245,000 paise actionable.</li>
+            <li>Open B07 → Settlement deductions → expand both rows. Each deducts 95,000 paise for the same refund ID. The refund authorizations show one approval.</li>
+            <li>Open B10 → Bank credits. Two credits share the settlement UTR, so the batch is held for review.</li>
+            <li>Apply demo fee authorization. The close reruns and B08 clears. Expect 2 actionable, 6 clear, 2 review and 215,000 paise actionable.</li>
+            <li>Return to B07 → Approve → Download packet. Find B07 in the Exported queue.</li>
+          </ul>
+        </section>
       </main>
     </>
   );
