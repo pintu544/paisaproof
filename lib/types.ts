@@ -63,6 +63,7 @@ export interface Proof {
   expectedToBankPaise: number | null;
   status: "clear" | "review" | "actionable";
   reasonCode: string;
+  nextStep?: string;
   evidenceRowIds: string[];
   calculationSteps: string[];
 }
