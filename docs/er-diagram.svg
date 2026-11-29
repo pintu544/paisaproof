@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1040" width="1280" height="1040" role="img" aria-labelledby="title desc">
+  <title id="title">PaisaProof — entity-relationship diagram</title>
+  <desc id="desc">Nine entities in three groups: the merchant's records (KhataSale, RefundAuthorization, FeeAuthorization), Paytm's records (PaytmPayment, SettlementBatch, SettlementDeduction), and the bank plus derived records (BankCredit, Proof, SupportCase). Joins by paytmTxnId, batchId, refundId and settlementUtr. The three-way proof computes expected, reported and bank amounts per batch; gaps are measured in integer paise with zero tolerance.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#495057"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1280" height="6" fill="#00BAF2"/>
+  <rect width="1280" height="1040" fill="#ffffff"/>
+  <text x="640" y="40" text-anchor="middle" font-family="sans-serif" font-size="24" font-weight="700" fill="#002970">PaisaProof — data model</text>
+  <text x="640" y="64" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#495057">Nine entities, three records, one proof — verified against lib/types.ts</text>
+
+  <!-- Column bands -->
+  <rect x="10" y="104" width="400" height="560" rx="8" fill="#f8f9fa"/>
+  <rect x="440" y="104" width="400" height="560" rx="8" fill="#f8f9fa"/>
+  <rect x="870" y="104" width="400" height="560" rx="8" fill="#f8f9fa"/>
+  <g font-family="sans-serif" font-size="13" font-weight="700" text-anchor="middle" fill="#495057">
+    <text x="210" y="96">MERCHANT'S RECORDS — khata / ledger</text>
+    <text x="640" y="96">PAYTM'S RECORDS — settlement report</text>
+    <text x="1070" y="96">BANK + DERIVED — proof &amp; case</text>
+  </g>
+
+  <!-- Entity boxes -->
+  <g font-family="sans-serif">
+    <!-- KhataSale -->
+    <rect x="30" y="120" width="360" height="126" rx="8" fill="#e7f5ff" stroke="#1971c2" stroke-width="1.5"/>
+    <text x="44" y="142" font-size="15" font-weight="700" fill="#1864ab">KhataSale</text>
+    <g font-size="12" fill="#212529">
+      <text x="44" y="162">sourceRowId: string — PK</text>
+      <text x="44" y="179">orderId: string</text>
+      <text x="44" y="196">paytmTxnId: string (FK)</text>
+      <text x="44" y="213">bookedAt: string (ISO, +05:30)</text>
+      <text x="44" y="230">amountPaise: number (int)</text>
+    </g>
+    <!-- RefundAuthorization -->
+    <rect x="30" y="266" width="360" height="126" rx="8" fill="#e7f5ff" stroke="#1971c2" stroke-width="1.5"/>
+    <text x="44" y="288" font-size="15" font-weight="700" fill="#1864ab">RefundAuthorization</text>
+    <g font-size="12" fill="#212529">
+      <text x="44" y="308">sourceRowId: string — PK</text>
+      <text x="44" y="325">refundId: string (UK)</text>
+      <text x="44" y="342">paytmTxnId: string (FK)</text>
+      <text x="44" y="359">approvedAt: string (ISO, +05:30)</text>
+      <text x="44" y="376">amountPaise: number (int)</text>
+    </g>
+    <!-- FeeAuthorization -->
+    <rect x="30" y="412" width="360" height="110" rx="8" fill="#e7f5ff" stroke="#1971c2" stroke-width="1.5"/>
+    <text x="44" y="434" font-size="15" font-weight="700" fill="#1864ab">FeeAuthorization</text>
+    <g font-size="12" fill="#212529">
+      <text x="44" y="454">sourceRowId: string — PK</text>
+      <text x="44" y="471">batchId: string (FK)</text>
+      <text x="44" y="488">effectiveAt: string (ISO, +05:30)</text>
+      <text x="44" y="505">amountPaise: number (int)</text>
+    </g>
+    <!-- PaytmPayment -->
+    <rect x="460" y="120" width="360" height="126" rx="8" fill="#e8eefc" stroke="#3b5bdb" stroke-width="1.5"/>
+    <text x="474" y="142" font-size="15" font-weight="700" fill="#364fc7">PaytmPayment</text>
+    <g font-size="12" fill="#212529">
+      <text x="474" y="162">sourceRowId: string — PK</text>
+      <text x="474" y="179">paytmTxnId: string (FK)</text>
+      <text x="474" y="196">batchId: string (FK)</text>
+      <text x="474" y="213">capturedAt: string (ISO, +05:30)</text>
+      <text x="474" y="230">capturedPaise: number (int)</text>
+    </g>
+    <!-- SettlementBatch -->
+    <rect x="460" y="266" width="360" height="136" rx="8" fill="#e8eefc" stroke="#3b5bdb" stroke-width="1.5"/>
+    <text x="474" y="288" font-size="15" font-weight="700" fill="#364fc7">SettlementBatch</text>
+    <g font-size="12" fill="#212529">
+      <text x="474" y="308">sourceRowId: string — PK</text>
+      <text x="474" y="325">batchId: string (UK)</text>
+      <text x="474" y="342">settlementUtr: string (UK)</text>
+      <text x="474" y="359">dueAt: string (ISO, +05:30)</text>
+      <text x="474" y="376">status: "paid" | "pending"</text>
+      <text x="474" y="393">reportedNetPaise: number (int)</text>
+    </g>
+    <!-- SettlementDeduction -->
+    <rect x="460" y="422" width="360" height="126" rx="8" fill="#e8eefc" stroke="#3b5bdb" stroke-width="1.5"/>
+    <text x="474" y="444" font-size="15" font-weight="700" fill="#364fc7">SettlementDeduction</text>
+    <g font-size="12" fill="#212529">
+      <text x="474" y="464">sourceRowId: string — PK</text>
+      <text x="474" y="481">batchId: string (FK)</text>
+      <text x="474" y="498">kind: "refund" | "fee"</text>
+      <text x="474" y="515">refundId?: string (FK, refund only)</text>
+      <text x="474" y="532">amountPaise: number (int)</text>
+    </g>
+    <!-- BankCredit -->
+    <rect x="890" y="120" width="360" height="110" rx="8" fill="#fff4e6" stroke="#e8590c" stroke-width="1.5"/>
+    <text x="904" y="142" font-size="15" font-weight="700" fill="#d9480f">BankCredit</text>
+    <g font-size="12" fill="#212529">
+      <text x="904" y="162">sourceRowId: string — PK</text>
+      <text x="904" y="179">settlementUtr: string (FK)</text>
+      <text x="904" y="196">creditedAt: string (ISO, +05:30)</text>
+      <text x="904" y="213">amountPaise: number (int)</text>
+    </g>
+    <!-- Proof -->
+    <rect x="890" y="250" width="360" height="200" rx="8" fill="#ebfbee" stroke="#2b8a3e" stroke-width="1.5"/>
+    <text x="904" y="272" font-size="15" font-weight="700" fill="#2b8a3e">Proof</text>
+    <g font-size="11.5" fill="#212529">
+      <text x="904" y="290">batchId: string — PK</text>
+      <text x="904" y="305">expectedPaise: number</text>
+      <text x="904" y="320">reportedPaise: number</text>
+      <text x="904" y="335">bankPaise: number | null</text>
+      <text x="904" y="350">merchantToPaytmPaise: number</text>
+      <text x="904" y="365">paytmToBankPaise: number | null</text>
+      <text x="904" y="380">expectedToBankPaise: number | null</text>
+      <text x="904" y="395">status: clear | review | actionable</text>
+      <text x="904" y="410">reasonCode: string · nextStep?: string</text>
+      <text x="904" y="425">evidenceRowIds: string[]</text>
+      <text x="904" y="440">calculationSteps: string[]</text>
+    </g>
+    <!-- SupportCase -->
+    <rect x="890" y="470" width="360" height="168" rx="8" fill="#ebfbee" stroke="#2b8a3e" stroke-width="1.5"/>
+    <text x="904" y="492" font-size="15" font-weight="700" fill="#2b8a3e">SupportCase</text>
+    <g font-size="12" fill="#212529">
+      <text x="904" y="512">id: string — PK</text>
+      <text x="904" y="529">batchId: string (FK)</text>
+      <text x="904" y="546">proofFingerprint: string</text>
+      <text x="904" y="563">status: draft | approved | exported</text>
+      <text x="904" y="580">reasonCode: string</text>
+      <text x="904" y="597">evidenceRowIds: string[]</text>
+      <text x="904" y="614">discrepancyPaise: number</text>
+      <text x="904" y="631">updatedAt: string (ISO, +05:30)</text>
+    </g>
+  </g>
+
+  <!-- Relationship arrows -->
+  <g stroke="#495057" stroke-width="1.5" fill="none">
+    <path d="M 390 183 H 460" marker-end="url(#arrow)"/>
+    <path d="M 640 246 V 266" marker-end="url(#arrow)"/>
+    <path d="M 390 467 H 415 V 334 H 460" marker-end="url(#arrow)"/>
+    <path d="M 640 402 V 422" marker-end="url(#arrow)"/>
+    <path d="M 390 329 H 425 V 485 H 460" marker-end="url(#arrow)"/>
+    <path d="M 820 334 H 850 V 175 H 890" marker-end="url(#arrow)"/>
+    <path d="M 820 372 H 890" marker-end="url(#arrow)"/>
+    <path d="M 1070 450 V 470" marker-end="url(#arrow)"/>
+  </g>
+  <g font-family="sans-serif" font-size="11" font-weight="700" fill="#495057" style="paint-order: stroke" stroke="#ffffff" stroke-width="3">
+    <text x="425" y="170" text-anchor="middle">① 1:1</text>
+    <text x="668" y="260" text-anchor="start">② N:1</text>
+    <text x="428" y="380" text-anchor="start">③ N:1</text>
+    <text x="668" y="416" text-anchor="start">④ 1:N</text>
+    <text x="438" y="440" text-anchor="start">⑤ 1:N</text>
+    <text x="862" y="262" text-anchor="start">⑥ 1:1</text>
+    <text x="855" y="362" text-anchor="middle">⑦ 1:1</text>
+    <text x="1082" y="464" text-anchor="start">⑧ 1:0..1</text>
+  </g>
+
+  <!-- Three-way proof strip -->
+  <text x="640" y="700" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="700" fill="#002970">THE THREE-WAY PROOF — three independent computations, one batch</text>
+  <g font-family="sans-serif" text-anchor="middle">
+    <rect x="20" y="714" width="400" height="96" rx="8" fill="#e7f5ff" stroke="#1971c2" stroke-width="1.5"/>
+    <text x="220" y="740" font-size="14" font-weight="700" fill="#1864ab">LEG 1 — MERCHANT EXPECTATION</text>
+    <text x="220" y="762" font-size="12.5" fill="#212529">matched capture gross − unique authorized</text>
+    <text x="220" y="780" font-size="12.5" fill="#212529">refunds − authorized fees = expectedPaise</text>
+    <text x="220" y="800" font-size="11.5" fill="#495057">KhataSale + PaytmPayment + authorizations</text>
+    <rect x="440" y="714" width="400" height="96" rx="8" fill="#e8eefc" stroke="#3b5bdb" stroke-width="1.5"/>
+    <text x="640" y="740" font-size="14" font-weight="700" fill="#364fc7">LEG 2 — PAYTM REPORTED</text>
+    <text x="640" y="762" font-size="12.5" fill="#212529">capture gross − reported deductions</text>
+    <text x="640" y="780" font-size="12.5" fill="#212529">(refunds + fees) = reportedPaise</text>
+    <text x="640" y="800" font-size="11.5" fill="#495057">must equal SettlementBatch.reportedNetPaise</text>
+    <rect x="860" y="714" width="400" height="96" rx="8" fill="#fff4e6" stroke="#e8590c" stroke-width="1.5"/>
+    <text x="1060" y="740" font-size="14" font-weight="700" fill="#d9480f">LEG 3 — BANK CREDIT</text>
+    <text x="1060" y="762" font-size="12.5" fill="#212529">BankCredit matched by settlementUtr —</text>
+    <text x="1060" y="780" font-size="12.5" fill="#212529">exactly one row = bankPaise</text>
+    <text x="1060" y="800" font-size="11.5" fill="#495057">0 rows = missing credit · 2+ rows = ambiguous (B10)</text>
+  </g>
+  <rect x="20" y="826" width="1240" height="40" rx="8" fill="#002970"/>
+  <text x="640" y="851" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="#ffffff">GAPS (zero-paise tolerance) — expected − reported = merchant → Paytm · reported − bank = Paytm → bank · expected − bank = end-to-end · never net one gap against another</text>
+
+  <!-- Joins legend -->
+  <text x="40" y="896" font-family="sans-serif" font-size="13" font-weight="700" fill="#002970">JOINS — how the rows link</text>
+  <g font-family="sans-serif" font-size="12.5" fill="#212529">
+    <text x="40" y="918">① KhataSale.paytmTxnId = PaytmPayment.paytmTxnId, amounts equal — one matched sale per capture.</text>
+    <text x="40" y="938">② PaytmPayment.batchId → SettlementBatch.batchId — 12 captures per batch.</text>
+    <text x="40" y="958">③ FeeAuthorization.batchId → SettlementBatch.batchId — authorized fees per batch.</text>
+    <text x="40" y="978">④ SettlementBatch.batchId → SettlementDeduction.batchId — one batch, many deductions.</text>
+    <text x="660" y="918">⑤ RefundAuthorization.refundId → SettlementDeduction.refundId — one auth, many rows.</text>
+    <text x="678" y="936">B07: 2 deduction rows, 1 authorization = repeated deduction.</text>
+    <text x="660" y="956">⑥ SettlementBatch.settlementUtr → BankCredit.settlementUtr — exactly one credit required.</text>
+    <text x="660" y="976">⑦ SettlementBatch.batchId → Proof.batchId — one proof per batch.</text>
+    <text x="660" y="996">⑧ Proof.batchId → SupportCase.batchId — one draft case per actionable proof; none for clear / review.</text>
+  </g>
+  <text x="40" y="1024" font-family="sans-serif" font-size="11.5" fill="#868e96">All amounts are safe integer paise (Number.isSafeInteger). All timestamps are ISO strings with +05:30. PK = primary key. Source rows are deduplicated by sourceRowId; conflicting duplicates go to review (lib/engine.ts).</text>
+</svg>

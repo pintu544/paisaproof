@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 1120" width="1240" height="1120" role="img" aria-labelledby="title desc">
+  <title id="title">PaisaProof — system architecture</title>
+  <desc id="desc">A merchant closes the day in a Next.js app on Vercel. A pure-TypeScript engine (lib/engine.ts) computes a three-way proof per batch from a bundled synthetic fixture. Proof objects feed a case lifecycle (draft, approved, exported) that downloads a plaintext support packet. An optional server route (POST /api/wording) lets OpenAI gpt-4o-mini pick wording from a fixed whitelist; the model never touches accounting, decisions, citations, approvals or export, and the demo works fully with no key.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#495057"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1240" height="6" fill="#00BAF2"/>
+  <rect width="1240" height="1120" fill="#ffffff"/>
+  <text x="620" y="40" text-anchor="middle" font-family="sans-serif" font-size="24" font-weight="700" fill="#002970">PaisaProof — system architecture</text>
+  <text x="620" y="64" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#495057">Next.js on Vercel · pure-TypeScript engine · the model only writes words</text>
+
+  <!-- Merchant -->
+  <g font-family="sans-serif" text-anchor="middle">
+    <rect x="470" y="90" width="300" height="56" rx="8" fill="#e7f5ff" stroke="#1971c2" stroke-width="1.5"/>
+    <text x="620" y="114" font-size="15" font-weight="700" fill="#1864ab">Merchant — Demo Kirana Store</text>
+    <text x="620" y="134" font-size="12.5" fill="#495057">Ghatkopar West, Mumbai · closes books daily · synthetic demo data</text>
+  </g>
+
+  <!-- App Router -->
+  <rect x="220" y="176" width="800" height="150" rx="8" fill="#e8eefc" stroke="#3b5bdb" stroke-width="1.5"/>
+  <text x="620" y="200" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="700" fill="#364fc7">Next.js App Router — app/page.tsx (client state per session)</text>
+  <g font-family="sans-serif" text-anchor="middle">
+    <rect x="240" y="214" width="240" height="88" rx="8" fill="#ffffff" stroke="#3b5bdb" stroke-width="1.25"/>
+    <text x="360" y="240" font-size="14" font-weight="700" fill="#364fc7">Close screen — Daily close</text>
+    <text x="360" y="262" font-size="12" fill="#495057">Load demo · Run close · Reset</text>
+    <text x="360" y="280" font-size="12" fill="#495057">Apply demo fee authorization</text>
+    <rect x="500" y="214" width="240" height="88" rx="8" fill="#ffffff" stroke="#3b5bdb" stroke-width="1.25"/>
+    <text x="620" y="240" font-size="14" font-weight="700" fill="#364fc7">Batch detail</text>
+    <text x="620" y="262" font-size="12" fill="#495057">Expected → Reported → Bank</text>
+    <text x="620" y="280" font-size="12" fill="#495057">expandable source rows · reason + next step</text>
+    <rect x="760" y="214" width="240" height="88" rx="8" fill="#ffffff" stroke="#3b5bdb" stroke-width="1.25"/>
+    <text x="880" y="240" font-size="14" font-weight="700" fill="#364fc7">Case queue</text>
+    <text x="880" y="262" font-size="12" fill="#495057">Draft / Approved / Exported</text>
+    <text x="880" y="280" font-size="12" fill="#495057">approve → download packet</text>
+  </g>
+  <text x="620" y="316" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#495057">Tailwind · keyboard-accessible · Sonner toasts · no login, no upload</text>
+
+  <!-- No-model boundary -->
+  <rect x="200" y="350" width="840" height="436" rx="10" fill="none" stroke="#EB5757" stroke-width="1.75" stroke-dasharray="8 5"/>
+  <text x="216" y="372" font-family="sans-serif" font-size="11.5" font-weight="700" fill="#EB5757">MODEL NEVER TOUCHES THIS REGION — accounting · decisions · citations · approvals · export</text>
+
+  <!-- Engine -->
+  <rect x="220" y="392" width="800" height="112" rx="8" fill="#fff4e6" stroke="#e8590c" stroke-width="1.5"/>
+  <text x="620" y="416" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="700" fill="#d9480f">lib/engine.ts — runClose() · pure TypeScript, no model, no I/O</text>
+  <g font-family="sans-serif" font-size="12.5" fill="#212529" text-anchor="middle">
+    <text x="620" y="440">visibleRows — keep only rows at / before closeAt (2026-11-29T20:00:00+05:30)</text>
+    <text x="620" y="460">match sales ↔ payments by paytmTxnId + equal amount · index by batchId / refundId / UTR</text>
+    <text x="620" y="480">decide — 3 supported actionable patterns, otherwise review (21 reasons, each with a next step) · zero-paise tolerance · no netting</text>
+  </g>
+
+  <!-- Proof -->
+  <rect x="220" y="524" width="800" height="118" rx="8" fill="#ebfbee" stroke="#2b8a3e" stroke-width="1.5"/>
+  <text x="620" y="548" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="700" fill="#2b8a3e">Proof — one per batch (lib/types.ts Proof)</text>
+  <g font-family="sans-serif" font-size="12.5" fill="#212529" text-anchor="middle">
+    <text x="620" y="570">expectedPaise · reportedPaise · bankPaise · merchantToPaytmPaise · paytmToBankPaise · expectedToBankPaise</text>
+    <text x="620" y="588">status · reasonCode · evidenceRowIds · calculationSteps</text>
+    <text x="620" y="606">fingerprintProof — cyrb53, a synchronous non-cryptographic fingerprint (engine.ts:312): replayable, not signed, not third-party verifiable</text>
+    <text x="620" y="624">a changed source row → a new fingerprint → the approval is invalidated</text>
+  </g>
+
+  <!-- Cases -->
+  <rect x="220" y="662" width="800" height="112" rx="8" fill="#ebfbee" stroke="#2b8a3e" stroke-width="1.5"/>
+  <text x="620" y="686" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="700" fill="#2b8a3e">lib/cases.ts — draft → approved → exported</text>
+  <g font-family="sans-serif" font-size="12.5" fill="#212529" text-anchor="middle">
+    <text x="620" y="710">createOrReuseDrafts — one draft per actionable proof, sorted by discrepancy desc · an unchanged rerun reuses drafts (no duplicates)</text>
+    <text x="620" y="730">canExport — approval required; the fingerprint must match the current proof, else “The settlement proof has changed.”</text>
+    <text x="620" y="750">buildExportPacket — plaintext .txt: request, batch, UTR, reason, formula, row IDs, cited synthetic source values</text>
+  </g>
+
+  <!-- Flow arrows -->
+  <g stroke="#495057" stroke-width="1.5" fill="none">
+    <path d="M 620 146 V 176" marker-end="url(#arrow)"/>
+    <path d="M 620 326 V 392" marker-end="url(#arrow)"/>
+    <path d="M 620 504 V 524" marker-end="url(#arrow)"/>
+    <path d="M 620 642 V 662" marker-end="url(#arrow)"/>
+    <path d="M 620 774 V 798" marker-end="url(#arrow)"/>
+  </g>
+  <text x="632" y="790" font-family="sans-serif" font-size="11" font-weight="700" fill="#495057">reasonCode only →</text>
+
+  <!-- Wording (outside the boundary) -->
+  <rect x="220" y="798" width="800" height="118" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+  <text x="620" y="822" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="700" fill="#212529">Optional wording — POST /api/wording (app/api/wording/route.ts)</text>
+  <g font-family="sans-serif" font-size="12.5" fill="#212529" text-anchor="middle">
+    <text x="620" y="844">Sends ONLY a validated reason code + whitelisted wording options · model picks 1 opening + 1 next step</text>
+    <text x="620" y="862">gpt-4o-mini · server-only LLM_API_KEY · 8 s timeout · selection validated</text>
+    <text x="620" y="880">No key / invalid reply / provider failure / forceFallback → deterministic wording · the demo works fully with no key</text>
+    <text x="620" y="898">The model never sees amounts, evidence, row IDs, or decisions.</text>
+  </g>
+
+  <!-- Deployment strip -->
+  <rect x="60" y="944" width="1120" height="64" rx="8" fill="#002970"/>
+  <text x="620" y="970" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#ffffff">Deployed — Vercel · https://paisaproof-tau.vercel.app</text>
+  <text x="620" y="992" text-anchor="middle" font-family="sans-serif" font-size="12.5" fill="#cfe8ff">In-memory state · bundled synthetic fixture only · no database · no live Paytm or bank integration · no login · no upload · no background jobs</text>
+
+  <!-- Verification strip -->
+  <rect x="60" y="1024" width="1120" height="70" rx="8" fill="#e7f5ff" stroke="#1971c2" stroke-width="1.5"/>
+  <text x="620" y="1050" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="#1864ab">Verified 29 Nov 2026 — 18/18 tests (engine 10 · cases 4 · wording 4) · rehearsal 10/10 · live click-through 8/8 (11:10–11:12 IST)</text>
+  <text x="620" y="1072" text-anchor="middle" font-family="sans-serif" font-size="12.5" fill="#212529">Numbers: 3 actionable / 5 clear / 2 review, ₹2,450 → after the B08 authorization 2 / 6 / 2, ₹2,150</text>
+</svg>

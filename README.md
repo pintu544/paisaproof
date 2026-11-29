@@ -77,6 +77,18 @@ Go back to **B07** and, in the Support request panel, click **Approve**, then **
 
 ![Case queue with the B07 draft approved and exported](docs/screenshots/06-case-queue-exported.png)
 
+## How we built it
+
+The planning journey, written as a developer's working notes rather than a
+timeline: the merchant's day and the first questions asked before any code, how
+"reconcile settlements" became entities, rules, and the three-way proof, the
+decisions and trade-offs (including what was deliberately not built), the
+slice-by-slice build, and why verification came before polish.
+
+- [The build story](docs/BUILD-STORY.md) — problem framing, decomposition, decisions, verification, honest limits
+- [Entity-relationship diagram](docs/er-diagram.svg) — the nine entities, their joins, and the three proof legs
+- [System architecture](docs/architecture.svg) — Next.js on Vercel, the pure-TypeScript engine, and the boundary the model never crosses
+
 ## AI disclosure
 
 Built with Codex CLI. The optional wording helper uses OpenAI (gpt-4o-mini) for wording selection only, via a server-side route; no key is required to use the app.
