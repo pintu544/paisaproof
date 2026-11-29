@@ -79,14 +79,19 @@ button:enabled:hover { background: var(--paytm-cyan-wash); }
 button:focus-visible, summary:focus-visible, #batch-detail:focus-visible { outline: 2px solid var(--paytm-navy); outline-offset: 3px; }
 button:disabled { border-color: var(--paytm-border); color: var(--paytm-body); cursor: default; }
 
+.wording-controls { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 20px; }
+.wording-controls label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.wording-controls input { accent-color: var(--paytm-navy); }
+
 .panel {
   padding: 20px;
   border: 1px solid var(--paytm-border);
   border-radius: 12px;
   background: white;
+  overflow-wrap: anywhere;
 }
 
-.table-scroll { overflow-x: auto; }
+.table-scroll { max-width: 100%; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: .875rem; }
 
 th, td {
@@ -101,7 +106,7 @@ tbody tr:last-child > * { border-bottom: 0; }
 .status { text-transform: capitalize; }
 
 .workspace > .panel ~ .panel { margin-top: 20px; }
-.panel-heading { display: flex; align-items: baseline; gap: 14px; }
+.panel-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
 .fee-note { margin-bottom: 12px; }
 .import-issues { margin-block: 12px; padding-inline-start: 24px; list-style: disc; }
 
@@ -132,7 +137,8 @@ tbody tr:last-child > * { border-bottom: 0; }
 .batch-button::after { content: ""; position: absolute; inset: 0; }
 .batch-button:focus-visible::after { outline: 2px solid var(--paytm-navy); outline-offset: -2px; }
 
-.reason { margin-block: 14px; }
+.reason { margin-block: 14px 4px; }
+.case-wording { margin-bottom: 14px; }
 h3 { margin-block: 16px 8px; color: var(--paytm-navy); font-weight: 600; }
 .evidence-group { border-bottom: 1px solid var(--paytm-border); }
 summary { padding: 8px; cursor: pointer; color: var(--paytm-navy); overflow-wrap: anywhere; }

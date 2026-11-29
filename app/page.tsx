@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { applyRun, approveCase, buildExportPacket, canExport, draftRequest, evidenceGroups } from "@/lib/cases";
 import { fingerprintProof, runClose } from "@/lib/engine";
 import { demoFeeAuthorization, loadFixture } from "@/lib/fixtures";
 import type { Proof, SupportCase } from "@/lib/types";
+import { deterministicWording, isReasonCode, validateSelection } from "@/lib/wording";
+import type { ReasonCode, WordingSelection } from "@/lib/wording";
 
 type Fixture = ReturnType<typeof loadFixture>;
 type CloseRun = ReturnType<typeof runClose>;
@@ -26,11 +28,50 @@ function stage(gap: number | null) {
   return gap === 0 ? "Matched" : inr(gap);
 }
 
-function BatchDetail({ proof, fixture, supportCase, issue, onApprove, onDownload }: {
+function WordingText({ opening, nextStep, ai = false }: WordingSelection & { ai?: boolean }) {
+  return (
+    <div className="case-wording" aria-live="polite">
+      <p>{opening} {nextStep}</p>
+      <small>{ai ? "AI wording" : "Deterministic wording"}</small>
+    </div>
+  );
+}
+
+function AiWording({ reasonCode }: { reasonCode: ReasonCode }) {
+  const [aiWording, setAiWording] = useState<WordingSelection | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadWording() {
+      try {
+        const response = await fetch("/api/wording", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reasonCode }),
+          signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const wording = await response.json();
+        if (!controller.signal.aborted && wording?.source === "ai" && validateSelection(reasonCode, wording)) {
+          setAiWording({ opening: wording.opening, nextStep: wording.nextStep });
+        }
+      } catch {
+        // The deterministic text is already visible.
+      }
+    }
+    void loadWording();
+    return () => controller.abort();
+  }, [reasonCode]);
+
+  return <WordingText {...(aiWording ?? deterministicWording(reasonCode))} ai={aiWording !== null} />;
+}
+
+function BatchDetail({ proof, fixture, supportCase, issue, useAiWording, onApprove, onDownload }: {
   proof: Proof;
   fixture: Fixture;
   supportCase?: SupportCase;
   issue?: string;
+  useAiWording: boolean;
   onApprove: (item: SupportCase) => void;
   onDownload: (item: SupportCase, proof: Proof) => void;
 }) {
@@ -54,7 +95,12 @@ function BatchDetail({ proof, fixture, supportCase, issue, onApprove, onDownload
         <div><dt>Expected minus reported</dt><dd>{inr(proof.merchantToPaytmPaise)}</dd></div>
         <div><dt>Reported minus bank</dt><dd>{inr(proof.paytmToBankPaise)}</dd></div>
       </dl>
-      <p className="reason"><strong>{proof.reasonCode}</strong>{proof.nextStep && <> · {proof.nextStep}</>}</p>
+      <p className="reason"><strong>{proof.reasonCode}</strong>
+        {!isReasonCode(proof.reasonCode) && proof.nextStep && <> · {proof.nextStep}</>}
+      </p>
+      {isReasonCode(proof.reasonCode) && (useAiWording
+        ? <AiWording key={proof.reasonCode} reasonCode={proof.reasonCode} />
+        : <WordingText {...deterministicWording(proof.reasonCode)} />)}
 
       <details className="evidence-group">
         <summary>Calculation in paise</summary>
@@ -102,6 +148,8 @@ export default function ClosePage() {
   const [exportHistory, setExportHistory] = useState<SupportCase[]>([]);
   const [queueTab, setQueueTab] = useState<(typeof tabs)[number]>("draft");
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [useAiWording, setUseAiWording] = useState(false);
+  const [forceFallback, setForceFallback] = useState(false);
 
   const feeApplied = fixture.feeAuthorizations.some((row) => row.sourceRowId === demoFeeAuthorization.sourceRowId);
   const selectedProof = lastRun?.proofs.find((proof) => proof.batchId === selectedBatchId);
@@ -121,6 +169,8 @@ export default function ClosePage() {
     setCases([]);
     setQueueTab("draft");
     setDownloadError(null);
+    setUseAiWording(false);
+    setForceFallback(false);
   }
 
   function run(input: Fixture) {
@@ -189,6 +239,10 @@ export default function ClosePage() {
           <button onClick={reset}>Reset</button>
           <button disabled={feeApplied} onClick={applyFeeAuthorization}>Apply demo fee authorization</button>
         </div>
+        <div className="wording-controls">
+          <label><input type="checkbox" checked={useAiWording} onChange={(event) => setUseAiWording(event.target.checked)} /> Use AI wording (OpenAI)</label>
+          <label><input type="checkbox" checked={forceFallback} onChange={(event) => setForceFallback(event.target.checked)} /> Force fallback</label>
+        </div>
         {feeApplied && <p className="fee-note" role="status">B08 demo fee authorization applied.</p>}
 
         <section className="panel" aria-labelledby="batches-title">
@@ -244,7 +298,7 @@ export default function ClosePage() {
 
         {selectedProof && (
           <BatchDetail key={selectedProof.batchId} proof={selectedProof} fixture={fixture} supportCase={selectedCase}
-            issue={issue} onApprove={(item) => {
+            issue={issue} useAiWording={useAiWording && !forceFallback} onApprove={(item) => {
               if (issue) return;
               setCases((current) => approveCase(current, item.id));
               setQueueTab("approved");

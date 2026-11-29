@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --test tests/",
-    "smoke": "node scripts/smoke-fixture.mjs"
+    "smoke": "node scripts/smoke-fixture.mjs",
+    "rehearse": "node scripts/rehearse.mjs"
   },
   "dependencies": {
     "next": "16.4.6",
