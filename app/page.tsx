@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { applyRun, approveCase, buildExportPacket, canExport, draftRequest, evidenceGroups } from "@/lib/cases";
 import { fingerprintProof, runClose } from "@/lib/engine";
 import { demoFeeAuthorization, loadFixture } from "@/lib/fixtures";
@@ -86,15 +87,17 @@ function BatchDetail({ proof, fixture, supportCase, issue, useAiWording, onAppro
         <span className={`status ${proof.status}`}>{proof.status}</span>
       </div>
       {batch && <p>Settlement UTR <strong>{batch.settlementUtr}</strong></p>}
-      <dl className="proof-stages">
-        <div><dt>Expected net</dt><dd>{inr(proof.expectedPaise)}</dd></div>
-        <div><dt>Paytm reported net</dt><dd>{inr(proof.reportedPaise)}</dd></div>
-        <div><dt>Bank credit</dt><dd>{inr(proof.bankPaise)}</dd></div>
-      </dl>
-      <dl className="proof-differences">
-        <div><dt>Expected minus reported</dt><dd>{inr(proof.merchantToPaytmPaise)}</dd></div>
-        <div><dt>Reported minus bank</dt><dd>{inr(proof.paytmToBankPaise)}</dd></div>
-      </dl>
+      <div className="proof-flow">
+        <dl className="proof-stages">
+          <div><dt>Expected net</dt><dd>{inr(proof.expectedPaise)}</dd></div>
+          <div><dt>Paytm reported net</dt><dd>{inr(proof.reportedPaise)}</dd></div>
+          <div><dt>Bank credit</dt><dd>{inr(proof.bankPaise)}</dd></div>
+        </dl>
+        <dl className="proof-differences">
+          <div><dt>Expected minus reported</dt><dd>{inr(proof.merchantToPaytmPaise)}</dd></div>
+          <div><dt>Reported minus bank</dt><dd>{inr(proof.paytmToBankPaise)}</dd></div>
+        </dl>
+      </div>
       <p className="reason"><strong>{proof.reasonCode}</strong>
         {!isReasonCode(proof.reasonCode) && proof.nextStep && <> · {proof.nextStep}</>}
       </p>
@@ -148,7 +151,7 @@ export default function ClosePage() {
   const [exportHistory, setExportHistory] = useState<SupportCase[]>([]);
   const [queueTab, setQueueTab] = useState<(typeof tabs)[number]>("draft");
   const [downloadError, setDownloadError] = useState<string | null>(null);
-  const [useAiWording, setUseAiWording] = useState(false);
+  const [useAiWording, setUseAiWording] = useState(true);
   const [forceFallback, setForceFallback] = useState(false);
 
   const feeApplied = fixture.feeAuthorizations.some((row) => row.sourceRowId === demoFeeAuthorization.sourceRowId);
@@ -167,9 +170,10 @@ export default function ClosePage() {
     setLastRun(null);
     setSelectedBatchId(null);
     setCases([]);
+    setExportHistory([]);
     setQueueTab("draft");
     setDownloadError(null);
-    setUseAiWording(false);
+    setUseAiWording(true);
     setForceFallback(false);
   }
 
@@ -180,6 +184,13 @@ export default function ClosePage() {
     setLastRun({ ...result, summary: { ...result.summary, elapsedMs } });
     setCases(applyRun(result.proofs, cases, input).cases);
     setDownloadError(null);
+    // Auto-open the runbook's hero case: B07 is the top actionable batch
+    // in the demo narrative (repeated refund deduction). Fall back to the
+    // highest-discrepancy actionable batch if B07 is not actionable.
+    const hero = result.proofs.find((proof) => proof.batchId === "B07" && proof.status === "actionable")
+      ?? [...result.proofs].filter((proof) => proof.status === "actionable")
+        .sort((a, b) => (b.expectedToBankPaise ?? 0) - (a.expectedToBankPaise ?? 0))[0];
+    if (hero) inspectBatch(hero.batchId);
   }
 
   function applyFeeAuthorization() {
@@ -203,7 +214,9 @@ export default function ClosePage() {
       document.body.append(link);
       link.click();
     } catch {
-      setDownloadError("Could not start the packet download. Try again.");
+      const message = "Could not start the packet download. Try again.";
+      setDownloadError(message);
+      toast.error(message, { id: "download-packet" });
       return;
     } finally {
       link.remove();
@@ -218,6 +231,7 @@ export default function ClosePage() {
     setExportHistory((history) => [...history, exported]);
     setQueueTab("exported");
     setDownloadError(null);
+    toast.success(`Packet download started for ${item.batchId}`, { id: "download-packet" });
   }
 
   return (
@@ -226,15 +240,20 @@ export default function ClosePage() {
         <div className="frame wordmark">Paisa<span>Proof</span></div>
       </header>
       <main className="frame workspace">
-        <h1>Daily close</h1>
-        <p className="shop">Demo Kirana Store, Ghatkopar West, Mumbai</p>
-        <p className="close-time">
-          Close time <time dateTime={fixture.closeAt}>{closeDate.format(new Date(fixture.closeAt))} IST</time>
-        </p>
-        <p className="dataset">Synthetic demo data.</p>
+        <div className="close-heading">
+          <h1>Daily close</h1>
+          <p className="shop">Demo Kirana Store, Ghatkopar West, Mumbai</p>
+          <p className="close-time">
+            Close time <time dateTime={fixture.closeAt}>{closeDate.format(new Date(fixture.closeAt))}{"\u00a0"}IST</time>
+          </p>
+          <p className="dataset">Synthetic demo data.</p>
+        </div>
 
         <div className="controls">
-          <button onClick={reset}>Load demo</button>
+          <button onClick={() => {
+            reset();
+            toast.success("Demo data loaded — 120 payments in 10 batches", { id: "load-demo" });
+          }}>Load demo</button>
           <button className="primary" onClick={() => run(fixture)}>Run close</button>
           <button onClick={reset}>Reset</button>
           <button disabled={feeApplied} onClick={applyFeeAuthorization}>Apply demo fee authorization</button>
@@ -249,13 +268,20 @@ export default function ClosePage() {
           <h2 id="batches-title">Settlement batches</h2>
           <div aria-live="polite">
             {lastRun ? (
-              <dl className="run-summary">
-                <div><dt>Actionable total</dt><dd>{inr(lastRun.summary.actionableTotalPaise)}</dd></div>
-                <div><dt>Actionable</dt><dd>{lastRun.summary.actionable}</dd></div>
-                <div><dt>Clear</dt><dd>{lastRun.summary.clear}</dd></div>
-                <div><dt>Review</dt><dd>{lastRun.summary.review}</dd></div>
-                <div><dt>Elapsed</dt><dd>{lastRun.summary.elapsedMs.toFixed(2)} ms</dd></div>
-              </dl>
+              <>
+                {lastRun.summary.actionableTotalPaise > 0 && (
+                  <p className="discrepancy-headline" role="status">
+                    {inr(lastRun.summary.actionableTotalPaise)} of your settlements don&apos;t add up
+                  </p>
+                )}
+                <dl className="run-summary">
+                  <div><dt>Actionable total</dt><dd>{inr(lastRun.summary.actionableTotalPaise)}</dd></div>
+                  <div><dt>Actionable</dt><dd>{lastRun.summary.actionable}</dd></div>
+                  <div><dt>Clear</dt><dd>{lastRun.summary.clear}</dd></div>
+                  <div><dt>Review</dt><dd>{lastRun.summary.review}</dd></div>
+                  <div><dt>Elapsed</dt><dd>{lastRun.summary.elapsedMs.toFixed(2)} ms</dd></div>
+                </dl>
+              </>
             ) : <p>{fixture.payments.length} captured payments in {fixture.batches.length} batches. Run close to see settlement proofs.</p>}
           </div>
           {lastRun && (
@@ -264,7 +290,7 @@ export default function ClosePage() {
                 <ul className="import-issues">{lastRun.issues.map((message) => <li key={message}>{message}</li>)}</ul>
               )}
               <div className="table-scroll">
-                <table aria-labelledby="batches-title">
+                <table className="batch-table" aria-labelledby="batches-title">
                   <thead>
                     <tr>
                       <th scope="col">Batch</th>
@@ -302,6 +328,7 @@ export default function ClosePage() {
               if (issue) return;
               setCases((current) => approveCase(current, item.id));
               setQueueTab("approved");
+              toast.success(`Case approved for ${item.batchId}`, { id: `approve-${item.batchId}` });
             }} onDownload={download} />
         )}
         {downloadError && <p role="alert">{downloadError}</p>}
@@ -318,8 +345,8 @@ export default function ClosePage() {
           {queue.length === 0 ? <p role="status">No {queueTab} cases.</p> : (
             <div className="table-scroll">
               <table aria-label={`${queueTab} cases`}>
-                <thead><tr><th scope="col">Batch</th><th scope="col">Case status</th><th scope="col">Current amount</th><th scope="col">Current proof</th>
-                  {queueTab === "exported" && <th scope="col">Exported amount</th>}
+                <thead><tr><th scope="col">Batch</th><th scope="col">Case status</th><th className="amount" scope="col">Current amount</th><th scope="col">Current proof</th>
+                  {queueTab === "exported" && <th className="amount" scope="col">Exported amount</th>}
                 </tr></thead>
                 <tbody>
                   {queue.map((item, index) => {
@@ -331,9 +358,9 @@ export default function ClosePage() {
                           ? <button className="queue-batch" aria-label={`Inspect batch ${item.batchId}`} onClick={() => inspectBatch(item.batchId)}>{item.batchId}</button>
                           : item.batchId}</th>
                         <td className="status">{item.status}</td>
-                        <td>{inr(proof?.expectedToBankPaise ?? null)}</td>
+                        <td className="amount">{inr(proof?.expectedToBankPaise ?? null)}</td>
                         <td>{proof ? <><span className={`status ${proof.status}`}>{proof.status}</span>{changed && " · Proof changed"}</> : "No current proof"}</td>
-                        {queueTab === "exported" && <td>{inr(item.discrepancyPaise)}</td>}
+                        {queueTab === "exported" && <td className="amount">{inr(item.discrepancyPaise)}</td>}
                       </tr>
                     );
                   })}
