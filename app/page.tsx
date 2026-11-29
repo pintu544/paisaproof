@@ -279,7 +279,9 @@ export default function ClosePage() {
                   <div><dt>Actionable</dt><dd>{lastRun.summary.actionable}</dd></div>
                   <div><dt>Clear</dt><dd>{lastRun.summary.clear}</dd></div>
                   <div><dt>Review</dt><dd>{lastRun.summary.review}</dd></div>
-                  <div><dt>Elapsed</dt><dd>{lastRun.summary.elapsedMs.toFixed(2)} ms</dd></div>
+                </dl>
+                <dl className="run-elapsed">
+                  <dt>Elapsed</dt><dd>{lastRun.summary.elapsedMs.toFixed(2)} ms</dd>
                 </dl>
               </>
             ) : <p>{fixture.payments.length} captured payments in {fixture.batches.length} batches. Run close to see settlement proofs.</p>}
@@ -302,7 +304,7 @@ export default function ClosePage() {
                   </thead>
                   <tbody>
                     {lastRun.proofs.map((proof) => (
-                      <tr className="batch-row" key={proof.batchId} data-selected={selectedBatchId === proof.batchId}>
+                      <tr className="batch-row" key={proof.batchId} data-selected={selectedBatchId === proof.batchId} data-status={proof.status}>
                         <th scope="row">
                           <button className="batch-button" aria-label={`Inspect batch ${proof.batchId}`}
                             aria-pressed={selectedBatchId === proof.batchId} onClick={() => inspectBatch(proof.batchId)}>
@@ -336,13 +338,16 @@ export default function ClosePage() {
         <section className="panel" aria-labelledby="queue-title">
           <h2 id="queue-title">Case queue</h2>
           <div className="queue-tabs" role="group" aria-label="Filter cases by status">
-            {tabs.map((tab) => (
-              <button key={tab} className="status" aria-pressed={queueTab === tab} onClick={() => setQueueTab(tab)}>
-                {tab} ({tab === "exported" ? exportHistory.length : cases.filter((item) => item.status === tab).length})
-              </button>
-            ))}
+            {tabs.map((tab) => {
+              const count = tab === "exported" ? exportHistory.length : cases.filter((item) => item.status === tab).length;
+              return (
+                <button key={tab} className="status" aria-pressed={queueTab === tab} onClick={() => setQueueTab(tab)}>
+                  {tab} <span className={tab === "draft" && count > 0 ? "draft-count" : undefined}>({count})</span>
+                </button>
+              );
+            })}
           </div>
-          {queue.length === 0 ? <p role="status">No {queueTab} cases.</p> : (
+          {queue.length === 0 ? <p className="queue-empty" role="status">No {queueTab} cases.</p> : (
             <div className="table-scroll">
               <table aria-label={`${queueTab} cases`}>
                 <thead><tr><th scope="col">Batch</th><th scope="col">Case status</th><th className="amount" scope="col">Current amount</th><th scope="col">Current proof</th>
