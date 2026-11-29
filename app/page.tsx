@@ -110,21 +110,47 @@ function BatchDetail({ proof, fixture, supportCase, issue, useAiWording, onAppro
         <ul className="source-values">{proof.calculationSteps.map((line) => <li key={line}>{line}</li>)}</ul>
       </details>
       <h3>Source records</h3>
-      {evidenceGroups(proof, fixture).map(({ label, rows }) => (
-        <details className="evidence-group" key={label}>
-          <summary>{label} ({rows.length})</summary>
-          {rows.map(({ sourceRowId, ...values }, index) => (
-            <details className="source-row" key={`${sourceRowId}-${index}`}>
-              <summary>{sourceRowId}</summary>
-              <dl className="source-values">
-                {Object.entries(values).map(([field, value]) => (
-                  <div key={field}><dt>{field}</dt><dd>{value}</dd></div>
-                ))}
-              </dl>
-            </details>
-          ))}
-        </details>
-      ))}
+      {evidenceGroups(proof, fixture).map(({ label, rows }) => {
+        const duplicateRefund = proof.reasonCode === "repeated refund deduction" && label === "Settlement deductions";
+        const ambiguousCredits = proof.reasonCode === "ambiguous bank match" && label === "Bank credits";
+
+        return (
+          <details className="evidence-group" key={label}>
+            <summary>{label} ({rows.length})</summary>
+            <div className={duplicateRefund ? "refund-pair" : ambiguousCredits ? "credit-pair" : undefined}>
+              {rows.map(({ sourceRowId, ...values }, index) => (
+                <details className="source-row" key={`${sourceRowId}-${index}`}>
+                  <summary>
+                    {sourceRowId}
+                    {duplicateRefund && "refundId" in values && (
+                      <span className="refund-summary">
+                        <span>refundId <strong>{values.refundId}</strong></span>
+                        <span>amountPaise <strong>{values.amountPaise}</strong></span>
+                      </span>
+                    )}
+                    {ambiguousCredits && "amountPaise" in values && "creditedAt" in values && (
+                      <span className="credit-summary">
+                        <span>creditedAt <time dateTime={values.creditedAt}>{values.creditedAt}</time></span>
+                        <span>amountPaise <strong>{values.amountPaise}</strong></span>
+                      </span>
+                    )}
+                  </summary>
+                  <dl className="source-values">
+                    {Object.entries(values).filter(([field]) => {
+                      if (duplicateRefund && (field === "refundId" || field === "amountPaise")) return false;
+                      return !ambiguousCredits || (field !== "creditedAt" && field !== "amountPaise");
+                    }).map(([field, value]) => (
+                      <div key={field}>
+                        <dt>{field}</dt><dd>{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
+              ))}
+            </div>
+          </details>
+        );
+      })}
 
       {supportCase && (
         <div className="case-request">
@@ -158,6 +184,7 @@ export default function ClosePage() {
   const selectedProof = lastRun?.proofs.find((proof) => proof.batchId === selectedBatchId);
   const selectedCase = cases.find((item) => item.batchId === selectedBatchId);
   const issue = lastRun?.issues.length ? "Resolve the import issues and rerun close before approving or downloading a case." : undefined;
+  const attention = lastRun?.proofs.filter((proof) => proof.status === "actionable" || proof.status === "review");
   const queue = queueTab === "exported" ? exportHistory : cases.filter((item) => item.status === queueTab);
 
   function inspectBatch(batchId: string) {
@@ -291,30 +318,62 @@ export default function ClosePage() {
               {lastRun.issues.length > 0 && (
                 <ul className="import-issues">{lastRun.issues.map((message) => <li key={message}>{message}</li>)}</ul>
               )}
+              {attention && attention.length > 0 && (
+                <section className="attention" aria-labelledby="attention-title">
+                  <h3 id="attention-title">Needs attention</h3>
+                  <ul className="attention-list">
+                    {attention.map((proof) => (
+                      <li key={proof.batchId}>
+                        <button className="attention-card" data-status={proof.status}
+                          aria-pressed={selectedBatchId === proof.batchId} onClick={() => inspectBatch(proof.batchId)}>
+                          <span className="attention-top">
+                            <strong>{proof.batchId}</strong>
+                            <span className={`status ${proof.status}`}>{proof.status}</span>
+                          </span>
+                          <span className="attention-amount">{inr(proof.expectedToBankPaise)}</span>
+                          <span className="attention-reason">{proof.reasonCode}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               <div className="table-scroll">
-                <table className="batch-table" aria-labelledby="batches-title">
-                  <thead>
-                    <tr>
-                      <th scope="col">Batch</th>
-                      <th scope="col">Proof</th>
-                      <th scope="col">Expected → reported</th>
-                      <th scope="col">Reported → bank</th>
-                      <th scope="col">Reason</th>
+                <table className="batch-table" role="table" aria-labelledby="batches-title">
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th role="columnheader" scope="col">Batch</th>
+                      <th role="columnheader" scope="col">Proof</th>
+                      <th role="columnheader" scope="col">Expected → reported</th>
+                      <th role="columnheader" scope="col">Reported → bank</th>
+                      <th role="columnheader" scope="col">Reason</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {lastRun.proofs.map((proof) => (
-                      <tr className="batch-row" key={proof.batchId} data-selected={selectedBatchId === proof.batchId} data-status={proof.status}>
-                        <th scope="row">
+                      <tr role="row" className="batch-row" key={proof.batchId} data-selected={selectedBatchId === proof.batchId} data-status={proof.status}>
+                        <th role="rowheader" scope="row">
                           <button className="batch-button" aria-label={`Inspect batch ${proof.batchId}`}
                             aria-pressed={selectedBatchId === proof.batchId} onClick={() => inspectBatch(proof.batchId)}>
                             {proof.batchId}
                           </button>
                         </th>
-                        <td><span className={`status ${proof.status}`}>{proof.status}</span></td>
-                        <td>{stage(proof.merchantToPaytmPaise)}</td>
-                        <td>{stage(proof.paytmToBankPaise)}</td>
-                        <td>{proof.reasonCode}</td>
+                        <td role="cell">
+                          <span className="mobile-column" aria-hidden="true">Proof</span>
+                          <span><span className={`status ${proof.status}`}>{proof.status}</span></span>
+                        </td>
+                        <td role="cell">
+                          <span className="mobile-column" aria-hidden="true">Expected → reported</span>
+                          <span>{stage(proof.merchantToPaytmPaise)}</span>
+                        </td>
+                        <td role="cell">
+                          <span className="mobile-column" aria-hidden="true">Reported → bank</span>
+                          <span>{stage(proof.paytmToBankPaise)}</span>
+                        </td>
+                        <td role="cell">
+                          <span className="mobile-column" aria-hidden="true">Reason</span>
+                          <span>{proof.reasonCode}</span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -349,7 +408,7 @@ export default function ClosePage() {
           </div>
           {queue.length === 0 ? <p className="queue-empty" role="status">No {queueTab} cases.</p> : (
             <div className="table-scroll">
-              <table aria-label={`${queueTab} cases`}>
+              <table className="queue-table" aria-label={`${queueTab} cases`}>
                 <thead><tr><th scope="col">Batch</th><th scope="col">Case status</th><th className="amount" scope="col">Current amount</th><th scope="col">Current proof</th>
                   {queueTab === "exported" && <th className="amount" scope="col">Exported amount</th>}
                 </tr></thead>
